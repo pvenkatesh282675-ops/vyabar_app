@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>VyaparLocal – Business Management</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <div id="authBanner" class="auth-banner">
+    <div class="auth-banner-inner">
+      <div class="auth-logo"><span class="logo-icon">📊</span><span>VyaparLocal</span></div>
+      <div class="auth-content">
+        <h2>Business Management Suite</h2>
+        <p>Billing · Inventory · Accounting · Barcode · Reports · WhatsApp Reminders</p>
+        <button id="signInBtn" class="btn-google">
+          <img src="https://developers.google.com/identity/images/g-logo.png" width="18" height="18" alt="Google">
+          Sign in with Google Drive
+        </button>
+        <button id="skipAuth" class="btn-skip" onclick="document.getElementById('authBanner').style.display='none';document.getElementById('app').style.display='flex';document.getElementById('app').classList.remove('hidden');window._appStarted=true;if(window.appInit)appInit();">Continue (Local Storage Only)</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="app" class="app hidden">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-logo"><span class="logo-icon">📊</span><span class="logo-text">VyaparLocal</span></div>
+      <nav class="sidebar-nav">
+        <button class="nav-item active" data-page="dashboard"><span class="nav-icon">🏠</span><span>Dashboard</span></button>
+        <div class="nav-section-label">SALES</div>
+        <button class="nav-item" data-page="invoices"><span class="nav-icon">🧾</span><span>Invoices</span></button>
+        <button class="nav-item" data-page="customers"><span class="nav-icon">👥</span><span>Customers</span></button>
+        <div class="nav-section-label">PURCHASES</div>
+        <button class="nav-item" data-page="orders"><span class="nav-icon">🛒</span><span>Orders</span></button>
+        <button class="nav-item" data-page="expenses"><span class="nav-icon">💸</span><span>Expenses</span></button>
+        <button class="nav-item" data-page="suppliers"><span class="nav-icon">🏭</span><span>Suppliers</span></button>
+        <div class="nav-section-label">INVENTORY</div>
+        <button class="nav-item" data-page="products"><span class="nav-icon">📦</span><span>Products</span></button>
+        <button class="nav-item" data-page="barcode"><span class="nav-icon">🔲</span><span>Barcode / QR</span></button>
+        <div class="nav-section-label">ACCOUNTING</div>
+        <button class="nav-item" data-page="accounting"><span class="nav-icon">📒</span><span>Ledger</span></button>
+        <button class="nav-item" data-page="reports"><span class="nav-icon">📈</span><span>Reports</span></button>
+        <div class="nav-section-label">TOOLS</div>
+        <button class="nav-item" data-page="reminders"><span class="nav-icon">🔔</span><span>Reminders</span></button>
+        <button class="nav-item" data-page="settings"><span class="nav-icon">⚙️</span><span>Settings</span></button>
+      </nav>
+      <div class="sidebar-drive-status" id="driveStatus">
+        <span id="driveIcon">💾</span><span id="driveLabel">Local Only</span>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" id="menuToggle">☰</button>
+          <h1 id="pageTitle">Dashboard</h1>
+        </div>
+        <div class="topbar-right">
+          <button class="btn-export-daily" onclick="exportDailyCSV()" title="Export Today's CSV">📥 Daily CSV</button>
+          <button class="btn-sync" id="syncBtn" title="Sync to Google Drive">☁️ Sync</button>
+          <div class="business-badge" id="businessBadge">My Business</div>
+        </div>
+      </header>
+
+      <div class="page-content">
+
+        <!-- DASHBOARD -->
+        <div id="page-dashboard" class="page active">
+          <div class="stats-grid">
+            <div class="stat-card green"><div class="stat-label">Revenue (Month)</div><div class="stat-value" id="statRevenue">₹0</div><div class="stat-sub">This month</div></div>
+            <div class="stat-card red"><div class="stat-label">Expenses (Month)</div><div class="stat-value" id="statExpenses">₹0</div><div class="stat-sub">This month</div></div>
+            <div class="stat-card blue"><div class="stat-label">Receivables</div><div class="stat-value" id="statReceivables">₹0</div><div class="stat-sub">Pending from customers</div></div>
+            <div class="stat-card orange"><div class="stat-label">Stock Items</div><div class="stat-value" id="statStock">0</div><div class="stat-sub">Total products</div></div>
+          </div>
+          <div class="charts-row">
+            <div class="card chart-card">
+              <div class="card-header"><span>📊 Monthly Sales vs Expenses</span></div>
+              <div class="chart-wrap"><canvas id="salesExpenseChart"></canvas></div>
+            </div>
+            <div class="card chart-card">
+              <div class="card-header"><span>🥧 Expense Categories</span></div>
+              <div class="chart-wrap"><canvas id="expensePieChart"></canvas></div>
+            </div>
+          </div>
+          <div class="dashboard-grid">
+            <div class="card">
+              <div class="card-header"><span>Recent Invoices</span><button class="btn-sm" onclick="showPage('invoices')">View All</button></div>
+              <div id="recentInvoices" class="list-container"><div class="empty-state">No invoices yet.</div></div>
+            </div>
+            <div class="card">
+              <div class="card-header"><span>⚠️ Low Stock Alert</span><button class="btn-sm" onclick="showPage('products')">View All</button></div>
+              <div id="lowStockList" class="list-container"><div class="empty-state">All stock levels fine ✓</div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- INVOICES -->
+        <div id="page-invoices" class="page">
+          <div class="page-header">
+            <div class="search-box"><input type="text" id="invoiceSearch" placeholder="Search invoices..." oninput="filterList('invoices')"></div>
+            <button class="btn-primary" id="newInvoiceBtn">+ New Invoice</button>
+          </div>
+          <div class="card">
+            <table class="data-table">
+              <thead><tr><th>Invoice #</th><th>Customer</th><th>Date</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody id="invoicesTable"><tr><td colspan="6" class="empty-cell">No invoices yet.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- CUSTOMERS -->
+        <div id="page-customers" class="page">
+          <div class="page-header">
+            <div class="search-box"><input type="text" id="customerSearch" placeholder="Search customers..." oninput="filterList('customers')"></div>
+            <button class="btn-primary" id="newCustomerBtn">+ Add Customer</button>
+          </div>
+          <div class="card">
+            <table class="data-table">
+              <thead><tr><th>Name</th><th>Phone</th><th>GSTIN</th><th>Total Billed</th><th>Action</th></tr></thead>
+              <tbody id="customersTable"><tr><td colspan="5" class="empty-cell">No customers yet.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- ORDERS -->
+        <div id="page-orders" class="page">
+          <div class="page-header">
+            <div class="search-box"><input type="text" id="orderSearch" placeholder="Search orders..." oninput="filterList('orders')"></div>
+            <button class="btn-primary" id="newOrderBtn">+ New Order</button>
+          </div>
+          <div class="card">
+            <table class="data-table">
+              <thead><tr><th>Order #</th><th>Type</th><th>Party</th><th>Date</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody id="ordersTable"><tr><td colspan="7" class="empty-cell">No orders yet.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- EXPENSES -->
+        <div id="page-expenses" class="page">
+          <div class="page-header">
+            <div class="search-box"><input type="text" id="expenseSearch" placeholder="Search expenses..." oninput="filterList('expenses')"></div>
+            <button class="btn-primary" id="newExpenseBtn">+ Add Expense</button>
+          </div>
+          <div class="card">
+            <table class="data-table">
+              <thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Amount</th><th>Mode</th><th>Action</th></tr></thead>
+              <tbody id="expensesTable"><tr><td colspan="6" class="empty-cell">No expenses yet.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SUPPLIERS -->
+        <div id="page-suppliers" class="page">
+          <div class="page-header">
+            <div class="search-box"><input type="text" id="supplierSearch" placeholder="Search suppliers..." oninput="filterList('suppliers')"></div>
+            <button class="btn-primary" id="newSupplierBtn">+ Add Supplier</button>
+          </div>
+          <div class="card">
+            <table class="data-table">
+              <thead><tr><th>Name</th><th>Phone</th><th>GSTIN</th><th>Action</th></tr></thead>
+              <tbody id="suppliersTable"><tr><td colspan="4" class="empty-cell">No suppliers yet.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- PRODUCTS -->
+        <div id="page-products" class="page">
+          <div class="page-header">
+            <div class="search-box"><input type="text" id="productSearch" placeholder="Search products..." oninput="filterList('products')"></div>
+            <button class="btn-primary" id="newProductBtn">+ Add Product</button>
+          </div>
+          <div class="card">
+            <table class="data-table">
+              <thead><tr><th>Product</th><th>HSN</th><th>Barcode</th><th>Sale Price</th><th>Stock</th><th>GST%</th><th>Action</th></tr></thead>
+              <tbody id="productsTable"><tr><td colspan="7" class="empty-cell">No products yet.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- BARCODE & QR -->
+        <div id="page-barcode" class="page">
+          <div class="barcode-tabs">
+            <button class="tab-btn active" onclick="switchBarcodeTab('generate')">🔲 Generate Barcode/QR</button>
+            <button class="tab-btn" onclick="switchBarcodeTab('scan-camera')">📷 Scan via Camera</button>
+            <button class="tab-btn" onclick="switchBarcodeTab('scan-image')">🖼️ Scan from Image</button>
+          </div>
+          <div id="btab-generate" class="btab active">
+            <div class="barcode-gen-grid">
+              <div class="card" style="padding:1.5rem">
+                <h3 style="margin-bottom:1rem">Generate Barcode / QR Code</h3>
+                <div class="form-group"><label>Type</label>
+                  <select id="bcType" onchange="updateBarcodePreview()">
+                    <option value="CODE128">Barcode (CODE128)</option>
+                    <option value="EAN13">Barcode (EAN-13)</option>
+                    <option value="CODE39">Barcode (CODE39)</option>
+                    <option value="QR">QR Code</option>
+                  </select>
+                </div>
+                <div class="form-group"><label>Value / Text</label><input type="text" id="bcValue" placeholder="Enter product code or text" oninput="updateBarcodePreview()"></div>
+                <div class="form-group"><label>Label (optional)</label><input type="text" id="bcLabel" placeholder="Product name" oninput="updateBarcodePreview()"></div>
+                <div class="form-group"><label>Link to Product</label>
+                  <select id="bcProduct" onchange="onBcProductSelect()"><option value="">-- Select product --</option></select>
+                </div>
+                <button class="btn-primary" onclick="downloadBarcode()">⬇️ Download</button>
+                <button class="btn-export" style="margin-top:0.5rem" onclick="printBarcode()">🖨️ Print</button>
+              </div>
+              <div class="card" style="padding:1.5rem;display:flex;flex-direction:column;align-items:center;justify-content:center">
+                <div id="barcodePreviewWrap" style="background:white;padding:1.5rem;border-radius:8px;text-align:center;min-width:260px">
+                  <svg id="barcodePreviewSvg"></svg>
+                  <div id="qrPreviewDiv"></div>
+                  <div id="bcPreviewLabel" style="margin-top:0.5rem;font-size:0.85rem;color:#333;font-weight:600"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div id="btab-scan-camera" class="btab hidden">
+            <div class="card" style="padding:1.5rem;max-width:600px">
+              <h3 style="margin-bottom:1rem">📷 Scan via Camera</h3>
+              <div style="position:relative;background:#000;border-radius:8px;overflow:hidden;margin-bottom:1rem">
+                <video id="scanVideo" style="width:100%;display:block" playsinline></video>
+                <div class="scan-overlay"></div>
+              </div>
+              <div style="display:flex;gap:0.75rem">
+                <button class="btn-primary" id="startScanBtn" onclick="startCameraScan()">▶ Start</button>
+                <button class="btn-secondary" id="stopScanBtn" onclick="stopCameraScan()" disabled>⏹ Stop</button>
+              </div>
+              <div id="scanResult" class="scan-result hidden">
+                <div class="scan-result-inner"><span id="scanResultText"></span><button class="btn-sm" onclick="addScannedToInvoice()">➕ Add to Invoice</button></div>
+              </div>
+            </div>
+          </div>
+          <div id="btab-scan-image" class="btab hidden">
+            <div class="card" style="padding:1.5rem;max-width:600px">
+              <h3 style="margin-bottom:1rem">🖼️ Scan from Image</h3>
+              <div class="upload-zone" onclick="document.getElementById('scanImageInput').click()">
+                📁 Click to upload image with barcode/QR
+                <input type="file" id="scanImageInput" accept="image/*" style="display:none" onchange="scanFromImage(event)">
+              </div>
+              <canvas id="scanCanvas" style="display:none"></canvas>
+              <div id="scanImageResult" class="scan-result hidden" style="margin-top:1rem">
+                <div class="scan-result-inner"><span id="scanImageResultText"></span><button class="btn-sm" onclick="addScannedImageToInvoice()">➕ Add to Invoice</button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ACCOUNTING -->
+        <div id="page-accounting" class="page">
+          <div class="accounting-tabs">
+            <button class="tab-btn active" onclick="switchAccTab('chart')">📋 Chart of Accounts</button>
+            <button class="tab-btn" onclick="switchAccTab('ledger')">📒 Ledger</button>
+            <button class="tab-btn" onclick="switchAccTab('pl')">📊 P&L Statement</button>
+            <button class="tab-btn" onclick="switchAccTab('balance')">⚖️ Balance Sheet</button>
+          </div>
+          <div id="atab-chart" class="atab active">
+            <div class="page-header" style="margin-top:1rem">
+              <h3 style="color:var(--text)">Chart of Accounts</h3>
+              <button class="btn-primary" id="newAccountBtn">+ New Account</button>
+            </div>
+            <div class="card">
+              <table class="data-table">
+                <thead><tr><th>Code</th><th>Account Name</th><th>Type</th><th>Balance</th><th>Action</th></tr></thead>
+                <tbody id="accountsTable"><tr><td colspan="5" class="empty-cell">No accounts yet.</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+          <div id="atab-ledger" class="atab hidden">
+            <div style="margin-top:1rem;display:flex;gap:1rem;flex-wrap:wrap;align-items:center;margin-bottom:1rem">
+              <select id="ledgerAccountFilter" onchange="renderLedger()" style="background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:0.5rem 0.75rem;border-radius:8px;font-family:var(--font)"><option value="">-- Select Account --</option></select>
+              <input type="date" id="ledgerFrom" onchange="renderLedger()" style="background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:0.5rem 0.75rem;border-radius:8px;font-family:var(--font)">
+              <input type="date" id="ledgerTo" onchange="renderLedger()" style="background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:0.5rem 0.75rem;border-radius:8px;font-family:var(--font)">
+              <button class="btn-export" onclick="exportLedgerCSV()">📥 Export</button>
+            </div>
+            <div class="card">
+              <table class="data-table">
+                <thead><tr><th>Date</th><th>Description</th><th>Debit (₹)</th><th>Credit (₹)</th><th>Balance (₹)</th></tr></thead>
+                <tbody id="ledgerTable"><tr><td colspan="5" class="empty-cell">Select an account.</td></tr></tbody>
+              </table>
+              <div id="ledgerSummary" style="padding:1rem;text-align:right;font-weight:700;color:var(--text2)"></div>
+            </div>
+          </div>
+          <div id="atab-pl" class="atab hidden">
+            <div style="margin-top:1rem;display:flex;gap:1rem;flex-wrap:wrap;align-items:center;margin-bottom:1rem">
+              <input type="date" id="plFrom" style="background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:0.5rem 0.75rem;border-radius:8px;font-family:var(--font)">
+              <input type="date" id="plTo" style="background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:0.5rem 0.75rem;border-radius:8px;font-family:var(--font)">
+              <button class="btn-primary" onclick="renderPL()">Generate P&L</button>
+              <button class="btn-export" onclick="exportPLCSV()">📥 Export</button>
+            </div>
+            <div id="plReport" class="card" style="padding:1.5rem"><div class="empty-state">Select date range and click Generate P&L</div></div>
+          </div>
+          <div id="atab-balance" class="atab hidden">
+            <div style="margin-top:1rem;display:flex;gap:1rem;flex-wrap:wrap;align-items:center;margin-bottom:1rem">
+              <input type="date" id="bsDate" style="background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:0.5rem 0.75rem;border-radius:8px;font-family:var(--font)">
+              <button class="btn-primary" onclick="renderBalanceSheet()">Generate Balance Sheet</button>
+              <button class="btn-export" onclick="exportBSCSV()">📥 Export</button>
+            </div>
+            <div id="bsReport" class="card" style="padding:1.5rem"><div class="empty-state">Select date and click Generate Balance Sheet</div></div>
+          </div>
+        </div>
+
+        <!-- REPORTS -->
+        <div id="page-reports" class="page">
+          <div class="reports-grid">
+            <div class="card report-card"><h3>Profit & Loss</h3><div class="report-values">
+              <div class="report-row"><span>Total Revenue</span><span class="green" id="rptRevenue">₹0</span></div>
+              <div class="report-row"><span>Total Expenses</span><span class="red" id="rptExpenses">₹0</span></div>
+              <div class="report-row total-row"><span>Net Profit/Loss</span><span id="rptProfit">₹0</span></div>
+            </div></div>
+            <div class="card report-card"><h3>GST Summary</h3><div class="report-values">
+              <div class="report-row"><span>GST Collected</span><span id="rptGSTCollected">₹0</span></div>
+              <div class="report-row"><span>Total Invoices</span><span id="rptInvoiceCount">0</span></div>
+              <div class="report-row"><span>Paid</span><span id="rptPaidCount">0</span></div>
+              <div class="report-row"><span>Pending</span><span id="rptPendingCount">0</span></div>
+            </div></div>
+            <div class="card report-card"><h3>Inventory</h3><div class="report-values">
+              <div class="report-row"><span>Products</span><span id="rptProducts">0</span></div>
+              <div class="report-row"><span>Low Stock</span><span class="red" id="rptLowStock">0</span></div>
+              <div class="report-row"><span>Customers</span><span id="rptCustomers">0</span></div>
+              <div class="report-row"><span>Suppliers</span><span id="rptSuppliers">0</span></div>
+            </div></div>
+          </div>
+          <div class="charts-row" style="margin-top:1.5rem">
+            <div class="card chart-card"><div class="card-header"><span>📈 Sales Trend (6 Months)</span></div><div class="chart-wrap"><canvas id="salesTrendChart"></canvas></div></div>
+            <div class="card chart-card"><div class="card-header"><span>📦 Top Products by Revenue</span></div><div class="chart-wrap"><canvas id="topProductsChart"></canvas></div></div>
+          </div>
+          <div class="card" style="margin-top:1.5rem">
+            <div class="card-header"><span>📥 Export Data</span></div>
+            <div class="export-buttons">
+              <button class="btn-export" onclick="exportDailyCSV()">📅 Today (Multi-sheet Excel)</button>
+              <button class="btn-export" onclick="exportMonthlyCSV()">📆 This Month (Multi-sheet Excel)</button>
+              <button class="btn-export" onclick="exportAllSheets()">📦 All Data (Excel)</button>
+              <button class="btn-export" onclick="exportAllJSON()">💾 Full Backup (JSON)</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- REMINDERS -->
+        <div id="page-reminders" class="page">
+          <div class="card" style="padding:1.5rem;margin-bottom:1rem">
+            <h3 style="margin-bottom:1rem">🔔 Payment Reminder Center</h3>
+            <p style="color:var(--text2);font-size:0.875rem;margin-bottom:1.25rem">Send reminders to customers with pending/overdue invoices.</p>
+            <div style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-bottom:1.5rem">
+              <button class="btn-primary" onclick="sendBulkReminders('whatsapp')">💬 WhatsApp Bulk</button>
+              <button class="btn-export" onclick="sendBulkReminders('sms')">📱 SMS Bulk</button>
+              <button class="btn-export" onclick="sendBulkReminders('email')">📧 Email Bulk</button>
+            </div>
+            <table class="data-table">
+              <thead><tr><th>Customer</th><th>Phone</th><th>Email</th><th>Pending Amount</th><th>Overdue Since</th><th>Actions</th></tr></thead>
+              <tbody id="remindersTable"><tr><td colspan="6" class="empty-cell">No pending dues.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SETTINGS -->
+        <div id="page-settings" class="page">
+          <div class="settings-grid">
+            <div class="card" style="padding:1.25rem">
+              <h3>Business Profile</h3>
+              <div class="form-group"><label>Business Name</label><input type="text" id="bizName"></div>
+              <div class="form-group"><label>GSTIN</label><input type="text" id="bizGST"></div>
+              <div class="form-group"><label>Phone</label><input type="text" id="bizPhone"></div>
+              <div class="form-group"><label>WhatsApp</label><input type="text" id="bizWhatsApp"></div>
+              <div class="form-group"><label>Email</label><input type="email" id="bizEmail"></div>
+              <div class="form-group"><label>Address</label><textarea id="bizAddress" rows="3"></textarea></div>
+              <button class="btn-primary" onclick="saveSettings()">Save Profile</button>
+            </div>
+            <div class="card" style="padding:1.25rem">
+              <h3>Google Drive Sync</h3>
+              <p class="setting-desc">Connect Google Drive to backup and sync all your data.</p>
+              <div id="driveNotConnected"><button class="btn-google" id="settingsSignIn"><img src="https://developers.google.com/identity/images/g-logo.png" width="18" height="18" alt="Google"> Connect Google Drive</button></div>
+              <div id="driveConnected" class="hidden">
+                <div class="drive-info">✅ <span id="driveUser" class="drive-email"></span></div>
+                <p class="setting-desc" id="lastSyncTime">Last sync: Never</p>
+                <button class="btn-primary" onclick="syncToDrive()">☁️ Sync Now</button>
+                <button class="btn-danger" onclick="signOut()" style="margin-top:0.5rem">Disconnect</button>
+              </div>
+            </div>
+            <div class="card" style="padding:1.25rem">
+              <h3>Data Management</h3>
+              <div style="display:flex;flex-direction:column;gap:0.6rem">
+                <button class="btn-export" onclick="exportDailyCSV()">📅 Export Daily CSV</button>
+                <button class="btn-export" onclick="exportAllSheets()">📦 Export All (Excel)</button>
+                <button class="btn-export" onclick="exportAllJSON()">💾 Export JSON Backup</button>
+                <input type="file" id="importFile" accept=".json" style="display:none" onchange="importJSON(event)">
+                <button class="btn-export" onclick="document.getElementById('importFile').click()">📤 Import JSON Backup</button>
+                <hr style="border-color:var(--border)">
+                <button class="btn-danger" onclick="clearAllData()">🗑️ Clear All Data</button>
+              </div>
+            </div>
+            <div class="card" style="padding:1.25rem">
+              <h3>Printer Settings</h3>
+              <div class="form-group"><label>Paper Size</label>
+                <select id="printerSize"><option value="A4">A4 (Laser/Inkjet)</option><option value="A5">A5</option><option value="thermal2">2" Thermal</option><option value="thermal3">3" Thermal</option></select>
+              </div>
+              <div class="form-group"><label>Connection</label>
+                <select id="printerConn"><option value="usb">USB</option><option value="bluetooth">Bluetooth</option><option value="network">Network/WiFi</option></select>
+              </div>
+              <button class="btn-primary" onclick="saveSettings()">Save Printer Settings</button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- MODALS -->
+
+  <!-- Invoice Modal -->
+  <div id="invoiceModal" class="modal-overlay hidden">
+    <div class="modal large-modal">
+      <div class="modal-header"><h2 id="invoiceModalTitle">New Invoice</h2><button class="modal-close" onclick="closeModal('invoiceModal')">✕</button></div>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-group"><label>Invoice #</label><input type="text" id="inv_number" readonly></div>
+          <div class="form-group"><label>Date</label><input type="date" id="inv_date"></div>
+          <div class="form-group"><label>Due Date</label><input type="date" id="inv_due"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group" style="flex:2">
+            <label>Customer</label>
+            <input type="hidden" id="inv_customer_id">
+            <div class="customer-autocomplete" id="custAutoWrap">
+              <input type="text" id="inv_customer_input" placeholder="Type to search or add new customer..." autocomplete="off" oninput="onCustInput()" onfocus="onCustInput()">
+              <div id="custDropdown" class="cust-dropdown hidden"></div>
+            </div>
+            <div id="custNewHint" class="cust-new-hint hidden">
+              <span id="custNewHintText"></span>
+              <button type="button" class="btn-sm" onclick="quickAddCustomer()">+ Add & Select</button>
+            </div>
+          </div>
+          <div class="form-group"><label>Status</label>
+            <select id="inv_status"><option value="pending">Pending</option><option value="paid">Paid</option><option value="overdue">Overdue</option></select>
+          </div>
+        </div>
+        <div class="invoice-items-section">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.5rem">
+            <span style="font-weight:700;font-size:0.9rem">Items</span>
+            <button class="btn-sm" onclick="openBarcodeScanner()">🔲 Scan Barcode</button>
+          </div>
+          <div class="items-header">
+            <span style="flex:3">Product/Service</span><span style="flex:1">Qty</span>
+            <span style="flex:1">Price</span><span style="flex:1">GST%</span>
+            <span style="flex:1">Total</span><span style="width:40px"></span>
+          </div>
+          <div id="invoiceItems"></div>
+          <button class="btn-sm" style="margin-top:0.5rem" onclick="addInvoiceItem()">+ Add Item</button>
+        </div>
+        <div class="invoice-totals">
+          <div class="total-line"><span>Subtotal</span><span id="calcSubtotal">₹0</span></div>
+          <div class="total-line"><span>GST Amount</span><span id="calcGST">₹0</span></div>
+          <div class="total-line grand"><span>Grand Total</span><span id="calcTotal">₹0</span></div>
+        </div>
+        <div class="form-group"><label>Notes</label><textarea id="inv_notes" rows="2"></textarea></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" onclick="closeModal('invoiceModal')">Cancel</button>
+        <button class="btn-primary" onclick="saveInvoice()">Save Invoice</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Customer Modal -->
+  <div id="customerModal" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-header"><h2>Add / Edit Customer</h2><button class="modal-close" onclick="closeModal('customerModal')">✕</button></div>
+      <div class="modal-body">
+        <input type="hidden" id="cust_id">
+        <div class="form-group"><label>Name *</label><input type="text" id="cust_name"></div>
+        <div class="form-group"><label>Phone</label><input type="text" id="cust_phone"></div>
+        <div class="form-group"><label>WhatsApp</label><input type="text" id="cust_whatsapp"></div>
+        <div class="form-group"><label>Email</label><input type="email" id="cust_email"></div>
+        <div class="form-group"><label>GSTIN</label><input type="text" id="cust_gstin"></div>
+        <div class="form-group"><label>Address</label><textarea id="cust_address" rows="2"></textarea></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" onclick="closeModal('customerModal')">Cancel</button>
+        <button class="btn-primary" onclick="saveCustomer()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Supplier Modal -->
+  <div id="supplierModal" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-header"><h2>Add / Edit Supplier</h2><button class="modal-close" onclick="closeModal('supplierModal')">✕</button></div>
+      <div class="modal-body">
+        <input type="hidden" id="supp_id">
+        <div class="form-group"><label>Name *</label><input type="text" id="supp_name"></div>
+        <div class="form-group"><label>Phone</label><input type="text" id="supp_phone"></div>
+        <div class="form-group"><label>Email</label><input type="email" id="supp_email"></div>
+        <div class="form-group"><label>GSTIN</label><input type="text" id="supp_gstin"></div>
+        <div class="form-group"><label>Address</label><textarea id="supp_address" rows="2"></textarea></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" onclick="closeModal('supplierModal')">Cancel</button>
+        <button class="btn-primary" onclick="saveSupplier()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Product Modal -->
+  <div id="productModal" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-header"><h2>Add / Edit Product</h2><button class="modal-close" onclick="closeModal('productModal')">✕</button></div>
+      <div class="modal-body">
+        <input type="hidden" id="prod_id">
+        <div class="form-group"><label>Product Name *</label><input type="text" id="prod_name"></div>
+        <div class="form-row">
+          <div class="form-group"><label>HSN Code</label><input type="text" id="prod_hsn"></div>
+          <div class="form-group"><label>Barcode</label><input type="text" id="prod_barcode" placeholder="Scan or type barcode"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>GST %</label>
+            <select id="prod_gst"><option value="0">0%</option><option value="5">5%</option><option value="12">12%</option><option value="18" selected>18%</option><option value="28">28%</option></select>
+          </div>
+          <div class="form-group"><label>Unit</label><input type="text" id="prod_unit" placeholder="pcs / kg / ltr"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Purchase Price (₹)</label><input type="number" id="prod_purchase" min="0"></div>
+          <div class="form-group"><label>Sale Price (₹) *</label><input type="number" id="prod_sale" min="0"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Stock Qty</label><input type="number" id="prod_stock" min="0"></div>
+          <div class="form-group"><label>Low Stock Alert</label><input type="number" id="prod_lowstock" placeholder="5" min="0"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" onclick="closeModal('productModal')">Cancel</button>
+        <button class="btn-primary" onclick="saveProduct()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Expense Modal -->
+  <div id="expenseModal" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-header"><h2>Add / Edit Expense</h2><button class="modal-close" onclick="closeModal('expenseModal')">✕</button></div>
+      <div class="modal-body">
+        <input type="hidden" id="exp_id">
+        <div class="form-group"><label>Date</label><input type="date" id="exp_date"></div>
+        <div class="form-group"><label>Category</label>
+          <select id="exp_category"><option>Rent</option><option>Utilities</option><option>Salaries</option><option>Transport</option><option>Marketing</option><option>Supplies</option><option>Maintenance</option><option>Other</option></select>
+        </div>
+        <div class="form-group"><label>Description</label><input type="text" id="exp_desc"></div>
+        <div class="form-group"><label>Amount (₹) *</label><input type="number" id="exp_amount" min="0"></div>
+        <div class="form-group"><label>Payment Mode</label>
+          <select id="exp_mode"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Credit Card</option><option>Cheque</option></select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" onclick="closeModal('expenseModal')">Cancel</button>
+        <button class="btn-primary" onclick="saveExpense()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Order Modal -->
+  <div id="orderModal" class="modal-overlay hidden">
+    <div class="modal large-modal">
+      <div class="modal-header"><h2 id="orderModalTitle">New Order</h2><button class="modal-close" onclick="closeModal('orderModal')">✕</button></div>
+      <div class="modal-body">
+        <input type="hidden" id="ord_id">
+        <div class="form-row">
+          <div class="form-group"><label>Order #</label><input type="text" id="ord_number" readonly></div>
+          <div class="form-group"><label>Type</label><select id="ord_type"><option value="sale">Sales Order</option><option value="purchase">Purchase Order</option></select></div>
+          <div class="form-group"><label>Date</label><input type="date" id="ord_date"></div>
+          <div class="form-group"><label>Due Date</label><input type="date" id="ord_due"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group" style="flex:2"><label>Party</label><select id="ord_party"><option value="">Select Party</option></select></div>
+          <div class="form-group"><label>Status</label><select id="ord_status"><option value="open">Open</option><option value="closed">Closed</option><option value="overdue">Overdue</option></select></div>
+        </div>
+        <div class="invoice-items-section">
+          <div class="items-header"><span style="flex:3">Item</span><span style="flex:1">Qty</span><span style="flex:1">Price</span><span style="flex:1">GST%</span><span style="flex:1">Total</span><span style="width:40px"></span></div>
+          <div id="orderItems"></div>
+          <button class="btn-sm" style="margin-top:0.5rem" onclick="addOrderItem()">+ Add Item</button>
+        </div>
+        <div class="invoice-totals">
+          <div class="total-line"><span>Subtotal</span><span id="ordCalcSubtotal">₹0</span></div>
+          <div class="total-line"><span>GST</span><span id="ordCalcGST">₹0</span></div>
+          <div class="total-line grand"><span>Total</span><span id="ordCalcTotal">₹0</span></div>
+        </div>
+        <div class="form-group"><label>Notes</label><textarea id="ord_notes" rows="2"></textarea></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" onclick="closeModal('orderModal')">Cancel</button>
+        <button class="btn-export" onclick="convertOrderToInvoice()">Convert to Invoice</button>
+        <button class="btn-primary" onclick="saveOrder()">Save Order</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Account Modal -->
+  <div id="accountModal" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-header"><h2>Add Account</h2><button class="modal-close" onclick="closeModal('accountModal')">✕</button></div>
+      <div class="modal-body">
+        <input type="hidden" id="acc_id">
+        <div class="form-group"><label>Account Code</label><input type="text" id="acc_code" placeholder="e.g. 1001"></div>
+        <div class="form-group"><label>Account Name *</label><input type="text" id="acc_name"></div>
+        <div class="form-group"><label>Type</label>
+          <select id="acc_type"><option value="asset">Asset</option><option value="liability">Liability</option><option value="income">Income</option><option value="expense">Expense</option><option value="equity">Equity</option></select>
+        </div>
+        <div class="form-group"><label>Opening Balance (₹)</label><input type="number" id="acc_balance" value="0"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" onclick="closeModal('accountModal')">Cancel</button>
+        <button class="btn-primary" onclick="saveAccount()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Print Modal -->
+  <div id="printModal" class="modal-overlay hidden">
+    <div class="modal large-modal">
+      <div class="modal-header"><h2>Invoice Preview</h2><button class="modal-close" onclick="closeModal('printModal')">✕</button></div>
+      <div class="modal-body" id="printPreviewBody"></div>
+      <div class="modal-footer">
+        <button class="btn-secondary" onclick="closeModal('printModal')">Close</button>
+        <button class="btn-primary" onclick="window.print()">🖨️ Print</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- CDN Libraries (loaded async - app works even if these fail) -->
+  <script>
+  function loadScript(src) {
+    return new Promise(function(resolve) {
+      var s = document.createElement('script');
+      s.src = src;
+      s.onload = resolve;
+      s.onerror = function() { console.warn('Failed to load: ' + src); resolve(); };
+      document.head.appendChild(s);
+    });
+  }
+  // Load CDN libs after page loads - won't block the Continue button
+  window.addEventListener('load', function() {
+    loadScript('https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js');
+    loadScript('https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.5/JsBarcode.all.min.js');
+    loadScript('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js');
+    loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+  });
+  </script>
+  <script src="app.js"></script>
+  <script src="drive.js"></script>
+  <script>
+  function skipAuthClick() {
+    document.getElementById("authBanner").style.display = "none";
+    document.getElementById("app").classList.remove("hidden");
+    try { loadDB(); } catch(e){}
+    try { refreshDashboard(); } catch(e){}
+    try { loadSettings(); } catch(e){}
+  }
+  // Also wire up via addEventListener as fallback
+  document.addEventListener("DOMContentLoaded", function() {
+    var btn = document.getElementById("skipAuth");
+    if (btn) {
+      btn.addEventListener("click", skipAuthClick);
+    }
+  });
+  </script>
+</body>
+</html>
